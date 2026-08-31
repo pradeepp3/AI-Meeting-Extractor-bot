@@ -31,6 +31,7 @@ interface Deadline {
   date?: string;
   assigned_to?: string;
   priority?: string;
+  event_type?: string;
 }
 
 interface ActionItem {
@@ -72,6 +73,61 @@ interface SyncMessage {
   skipped?: string[];
 }
 
+// ── Additional Interfaces for Dynamic Meeting Types ──
+
+interface JobRole {
+  role?: string;
+  location?: string;
+  eligible_branches?: string[];
+  cgpa_cutoff?: string;
+  backlogs_allowed?: string;
+  bond_years?: string;
+}
+
+interface CTCBreakdown {
+  total_ctc?: string;
+  base_salary?: string;
+  stipend?: string;
+  other_components?: string[];
+}
+
+interface SelectionProcess {
+  round?: number;
+  type?: string;
+  description?: string;
+}
+
+interface CoreConcept {
+  concept?: string;
+  explanation?: string;
+}
+
+interface ReadingMaterial {
+  title?: string;
+  type?: string;
+}
+
+interface ExamDate {
+  exam_name?: string;
+  date?: string;
+  event_type?: string;
+  topics_covered?: string[];
+}
+
+interface PricingDiscussed {
+  budget_mentioned?: string;
+  pricing_model?: string;
+  notes?: string;
+}
+
+interface AgreedNextStep {
+  task?: string;
+  owner?: string;
+  date?: string;
+  event_type?: string;
+  priority?: string;
+}
+
 interface Results {
   meeting_summary?: string;
   participants?: string[];
@@ -82,6 +138,34 @@ interface Results {
   follow_ups?: (FollowUp | string)[];
   risks_mentioned?: (Risk | string)[];
   transcript?: string;
+  
+  // Preplacement
+  company_name?: string;
+  company_overview?: string;
+  job_roles?: JobRole[];
+  ctc_breakdown?: CTCBreakdown;
+  selection_process?: SelectionProcess[];
+  key_takeaways?: string[];
+  contact_info?: string;
+
+  // Academic
+  lecture_topic?: string;
+  instructor?: string;
+  course_or_event?: string;
+  core_concepts?: CoreConcept[];
+  key_points?: string[];
+  reading_materials?: ReadingMaterial[];
+  assignment_deadlines?: Deadline[];
+  exam_dates?: ExamDate[];
+
+  // Client
+  client_name?: string;
+  our_team?: string[];
+  client_requirements?: string[];
+  client_pain_points?: string[];
+  pricing_discussed?: PricingDiscussed;
+  agreed_next_steps?: AgreedNextStep[];
+  objections_raised?: string[];
 }
 
 interface StepState {
@@ -139,7 +223,7 @@ export default function Extractor() {
   const [meetingUrl, setMeetingUrl] = useState("");
   const [localFile, setLocalFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
-  const [meetingType, setMeetingType] = useState<"corporate" | "preplacement" | "academic" | "client" | "auto">("corporate");
+  const [meetingType, setMeetingType] = useState<"corporate" | "preplacement" | "academic" | "client" | "auto">("auto");
   
   // Pipeline status
   const [running, setRunning] = useState(false);
@@ -867,7 +951,10 @@ export default function Extractor() {
               </BentoCard>
             </div>
 
-            {/* Action Items & Deadlines Bento Grid */}
+            {/* === CORPORATE SECTIONS === */}
+            {(results.action_items || results.deadlines || results.decisions || results.key_topics || results.follow_ups || results.risks_mentioned) && (
+              <div className="flex flex-col gap-6">
+                {/* Action Items & Deadlines Bento Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Action Items */}
               <BentoCard>
@@ -1092,6 +1179,125 @@ export default function Extractor() {
                 </div>
               </BentoCard>
             </div>
+
+            </div>
+            )}
+
+            {/* === PREPLACEMENT SECTIONS === */}
+            {(results.job_roles || results.ctc_breakdown || results.selection_process) && (
+              <div className="flex flex-col gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <BentoCard>
+                    <div className="flex justify-between items-center border-b border-[#e0e0e0] pb-3">
+                      <h3 className="text-[17px] font-semibold text-[#1d1d1f] font-display">Job Roles</h3>
+                      <span className="bg-[#f5f5f7] border border-[#e0e0e0] text-[#1d1d1f] text-xs px-2.5 py-0.5 rounded-full font-bold">
+                        {results.job_roles?.length || 0}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-3 max-h-[350px] overflow-y-auto pr-2 mt-2">
+                      {results.job_roles?.map((role, idx) => (
+                        <div key={idx} className="border border-[#e0e0e0] p-4 rounded-[11px] bg-[#fafafc] flex flex-col gap-1">
+                          <span className="text-[13px] font-semibold text-[#1d1d1f]">{role.role}</span>
+                          <div className="flex flex-wrap gap-2 text-[10px] text-[#7a7a7a] mt-1 font-medium">
+                            {role.location && <span className="bg-white text-[#1d1d1f] px-2 py-0.5 rounded border border-[#e0e0e0]">📍 {role.location}</span>}
+                            {role.cgpa_cutoff && <span className="bg-white text-[#1d1d1f] px-2 py-0.5 rounded border border-[#e0e0e0]">🎓 CGPA: {role.cgpa_cutoff}</span>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </BentoCard>
+                  
+                  <BentoCard>
+                    <h3 className="text-[17px] font-semibold text-[#1d1d1f] font-display border-b border-[#e0e0e0] pb-3">CTC Breakdown</h3>
+                    {results.ctc_breakdown ? (
+                      <div className="flex flex-col gap-3 mt-2 text-[13px] text-[#1d1d1f]">
+                        <div className="flex justify-between border-b border-[#e0e0e0] pb-2"><span className="text-[#7a7a7a]">Total CTC</span><span className="font-semibold">{results.ctc_breakdown.total_ctc}</span></div>
+                        <div className="flex justify-between border-b border-[#e0e0e0] pb-2"><span className="text-[#7a7a7a]">Base Salary</span><span className="font-semibold">{results.ctc_breakdown.base_salary}</span></div>
+                        {results.ctc_breakdown.stipend && <div className="flex justify-between border-b border-[#e0e0e0] pb-2"><span className="text-[#7a7a7a]">Stipend</span><span className="font-semibold">{results.ctc_breakdown.stipend}</span></div>}
+                      </div>
+                    ) : <p className="text-xs text-[#7a7a7a]">No CTC information available.</p>}
+                  </BentoCard>
+                </div>
+              </div>
+            )}
+
+            {/* === ACADEMIC SECTIONS === */}
+            {(results.core_concepts || results.exam_dates || results.assignment_deadlines) && (
+              <div className="flex flex-col gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <BentoCard>
+                    <div className="flex justify-between items-center border-b border-[#e0e0e0] pb-3">
+                      <h3 className="text-[17px] font-semibold text-[#1d1d1f] font-display">Core Concepts</h3>
+                      <span className="bg-[#f5f5f7] border border-[#e0e0e0] text-[#1d1d1f] text-xs px-2.5 py-0.5 rounded-full font-bold">
+                        {results.core_concepts?.length || 0}
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-3 max-h-[350px] overflow-y-auto pr-2 mt-2">
+                      {results.core_concepts?.map((concept, idx) => (
+                        <div key={idx} className="border border-[#e0e0e0] p-4 rounded-[11px] bg-[#fafafc] flex flex-col gap-1.5">
+                          <span className="text-[13px] font-semibold text-[#1d1d1f]">{concept.concept}</span>
+                          <p className="text-[13px] text-[#7a7a7a] leading-relaxed">{concept.explanation}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </BentoCard>
+                  
+                  <BentoCard>
+                    <h3 className="text-[17px] font-semibold text-[#1d1d1f] font-display border-b border-[#e0e0e0] pb-3">Exams & Assignments</h3>
+                    <div className="flex flex-col gap-3 mt-2 max-h-[350px] overflow-y-auto pr-2">
+                      {results.exam_dates?.map((exam, idx) => (
+                        <div key={idx} className="border border-[#e0e0e0] p-3 rounded-[11px] bg-[#fafafc] flex justify-between items-center">
+                          <span className="text-[13px] font-semibold text-[#1d1d1f]">📝 {exam.exam_name}</span>
+                          <span className="text-xs font-bold text-[#0066cc]">{exam.date}</span>
+                        </div>
+                      ))}
+                      {results.assignment_deadlines?.map((assignment, idx) => (
+                        <div key={idx} className="border border-[#e0e0e0] p-3 rounded-[11px] bg-[#fafafc] flex justify-between items-center">
+                          <span className="text-[13px] font-medium text-[#1d1d1f]">📋 {assignment.task}</span>
+                          <span className="text-xs font-bold text-[#0066cc]">{assignment.date}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </BentoCard>
+                </div>
+              </div>
+            )}
+
+            {/* === CLIENT SECTIONS === */}
+            {(results.client_requirements || results.pricing_discussed || results.agreed_next_steps) && (
+              <div className="flex flex-col gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <BentoCard>
+                    <h3 className="text-[17px] font-semibold text-[#1d1d1f] font-display border-b border-[#e0e0e0] pb-3">Client Requirements</h3>
+                    <ul className="list-disc pl-5 mt-2 text-[13px] text-[#1d1d1f] flex flex-col gap-2 max-h-[350px] overflow-y-auto pr-2">
+                      {results.client_requirements?.map((req, idx) => (
+                        <li key={idx}>{req}</li>
+                      ))}
+                    </ul>
+                  </BentoCard>
+                  
+                  <BentoCard>
+                    <h3 className="text-[17px] font-semibold text-[#1d1d1f] font-display border-b border-[#e0e0e0] pb-3">Pricing & Next Steps</h3>
+                    <div className="flex flex-col max-h-[350px] overflow-y-auto pr-2 mt-2">
+                      {results.pricing_discussed && (
+                        <div className="border border-[#e0e0e0] p-4 rounded-[11px] bg-[#fafafc] mb-4">
+                          <span className="block text-[13px] font-semibold text-[#1d1d1f] mb-1">Pricing: {results.pricing_discussed.pricing_model}</span>
+                          <span className="block text-[13px] text-[#7a7a7a]">Budget: {results.pricing_discussed.budget_mentioned}</span>
+                        </div>
+                      )}
+                      <div className="flex flex-col gap-3">
+                        {results.agreed_next_steps?.map((step, idx) => (
+                          <div key={idx} className="border border-[#e0e0e0] p-3 rounded-[11px] flex justify-between items-center bg-[#fafafc]">
+                            <span className="text-[13px] font-medium text-[#1d1d1f]">{step.task}</span>
+                            <span className="text-xs font-bold text-[#0066cc]">{step.date}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </BentoCard>
+                </div>
+              </div>
+            )}
 
             {/* Collapsible Transcript Container */}
             <div className="bg-white border border-[#e0e0e0] rounded-[18px] overflow-hidden">

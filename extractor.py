@@ -443,7 +443,7 @@ def _auto_classify(transcript: str) -> str:
     """Ask the LLM to classify the meeting type from the first ~3000 chars."""
     try:
         response = _get_client().chat.completions.create(
-            model='llama-3.3-70b-versatile',
+            model='openai/gpt-oss-120b',
             messages=[
                 {'role': 'system', 'content': 'You classify meeting transcripts. Return ONLY valid JSON.'},
                 {'role': 'user', 'content': _build_prompt_auto_classify(transcript)},
@@ -492,7 +492,7 @@ def translate_insights(insights: dict, source_language: str) -> dict:
         )
 
         response = _get_client().chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[
                 {"role": "system", "content": "You are a professional translator. Return ONLY valid JSON."},
                 {"role": "user", "content": prompt},
@@ -569,7 +569,7 @@ def _call_groq_with_retries(transcript: str, today: str, max_retries: int = 3,
         try:
             if attempt == 1:
                 response = _get_client().chat.completions.create(
-                    model='llama-3.3-70b-versatile',
+                    model='openai/gpt-oss-120b',
                     messages=[
                         {'role': 'system', 'content': system},
                         {'role': 'user', 'content': build_fn(transcript, today)},
@@ -579,7 +579,7 @@ def _call_groq_with_retries(transcript: str, today: str, max_retries: int = 3,
                 )
             elif attempt == 2:
                 response = _get_client().chat.completions.create(
-                    model='llama-3.3-70b-versatile',
+                    model='openai/gpt-oss-120b',
                     messages=[
                         {'role': 'system',
                          'content': 'Return ONLY valid JSON. No markdown, no backticks, no explanation.'},
@@ -591,7 +591,7 @@ def _call_groq_with_retries(transcript: str, today: str, max_retries: int = 3,
                 )
             else:
                 response = _get_client().chat.completions.create(
-                    model='llama-3.3-70b-versatile',
+                    model='openai/gpt-oss-120b',
                     messages=[
                         {'role': 'system', 'content': 'Output ONLY valid JSON. Nothing else.'},
                         {'role': 'user',

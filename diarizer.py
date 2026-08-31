@@ -22,6 +22,7 @@ Usage:
 """
 
 import os
+import warnings
 import traceback
 from dotenv import load_dotenv
 
@@ -30,7 +31,13 @@ load_dotenv()
 # Check if pyannote is available
 HAS_PYANNOTE = False
 try:
-    from pyannote.audio import Pipeline as PyannotePipeline
+    # Suppress torchcodec DLL warnings — these fire on Windows when pyannote
+    # tries to load TorchCodec for audio decoding but the DLLs aren't present.
+    # It's harmless: pyannote falls back to soundfile automatically.
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message="torchcodec is not installed correctly")
+        warnings.filterwarnings("ignore", category=UserWarning, module="pyannote")
+        from pyannote.audio import Pipeline as PyannotePipeline
     HAS_PYANNOTE = True
 except ImportError:
     print("[Diarizer] pyannote.audio not installed — speaker diarization unavailable")

@@ -52,7 +52,7 @@ class AudioRecorder:
     # ── Configuration Constants ──────────────────────────────
     PRE_BUFFER_SECONDS = 3        # Ring buffer duration before recording starts writing
     MIN_RECORDING_SECONDS = 10    # Never allow stop() before this many seconds
-    CHUNK_SIZE = 1024             # Frames per audio read
+    CHUNK_SIZE = 4096             # Frames per audio read (increased to prevent overflows)
 
     def __init__(self, output_path, silence_threshold_rms=100,
                  chunk_interval_seconds=180):
@@ -232,6 +232,7 @@ class AudioRecorder:
         """Main recording loop — runs in the background thread."""
         p = None
         stream = None
+        keepalive_stream = None
 
         try:
             p = pyaudio.PyAudio()
@@ -281,6 +282,27 @@ class AudioRecorder:
                 input_device_index=loopback_device['index'],
                 frames_per_buffer=self.CHUNK_SIZE,
             )
+
+            # ── Start Keepalive Stream ───────────────────────
+            # WASAPI loopback pauses when no audio is playing, which clips the 
+            # start/end of sentences. Playing continuous silence keeps it active.
+            def keepalive_callback(in_data, frame_count, time_info, status):
+                return (b'\x00' * (frame_count * self._channels * self._sample_width), pyaudio.paContinue)
+
+            try:
+                keepalive_stream = p.open(
+                    format=pyaudio.paInt16,
+                    channels=self._channels,
+                    rate=self._sample_rate,
+                    output=True,
+                    output_device_index=default_speakers['index'],
+                    stream_callback=keepalive_callback,
+                    frames_per_buffer=self.CHUNK_SIZE,
+                )
+                keepalive_stream.start_stream()
+                print("[Recorder] Keepalive silence stream started")
+            except Exception as e:
+                print(f"[Recorder] WARNING: Could not start keepalive stream: {e}")
 
             # ── Read Loop ────────────────────────────────────
             consecutive_errors = 0
@@ -340,6 +362,13 @@ class AudioRecorder:
                         break
 
             # ── Cleanup stream ───────────────────────────────
+            if keepalive_stream:
+                try:
+                    keepalive_stream.stop_stream()
+                    keepalive_stream.close()
+                except Exception:
+                    pass
+
             if stream:
                 try:
                     stream.stop_stream()
@@ -424,10 +453,13 @@ class AudioRecorder:
         chunk_index = self._chunk_index
         offset_seconds = self._chunk_offset_seconds
 
+        # Copy frames to a local list so the recording thread can continue immediately
+        frames_to_write = list(self._chunk_frames)
+
         # Calculate duration from frame count
         frames_per_chunk = sum(
             len(f) // (self._sample_width * self._channels)
-            for f in self._chunk_frames
+            for f in frames_to_write
         )
         duration_seconds = frames_per_chunk / self._sample_rate
 
@@ -436,35 +468,39 @@ class AudioRecorder:
         chunk_filename = f"{base_name}_chunk_{chunk_index:03d}.wav"
         chunk_path = os.path.join(self._chunks_dir, chunk_filename)
 
-        try:
-            with wave.open(chunk_path, 'wb') as cf:
-                cf.setnchannels(self._channels)
-                cf.setsampwidth(self._sample_width)
-                cf.setframerate(self._sample_rate)
-                for frame_data in self._chunk_frames:
-                    cf.writeframes(frame_data)
+        # Define a background writer so disk I/O doesn't block the PyAudio read loop (which causes dropped frames)
+        def _writer_thread():
+            try:
+                with wave.open(chunk_path, 'wb') as cf:
+                    cf.setnchannels(self._channels)
+                    cf.setsampwidth(self._sample_width)
+                    cf.setframerate(self._sample_rate)
+                    for frame_data in frames_to_write:
+                        cf.writeframes(frame_data)
 
-            chunk_info = {
-                'path': chunk_path,
-                'chunk_index': chunk_index,
-                'offset_seconds': offset_seconds,
-                'duration_seconds': duration_seconds,
-            }
-            self.chunk_queue.put(chunk_info)
-            print(
-                f"[Recorder] Chunk {chunk_index:03d} flushed: "
-                f"{duration_seconds:.1f}s at offset {offset_seconds:.1f}s → {chunk_path}"
-            )
+                chunk_info = {
+                    'path': chunk_path,
+                    'chunk_index': chunk_index,
+                    'offset_seconds': offset_seconds,
+                    'duration_seconds': duration_seconds,
+                }
+                self.chunk_queue.put(chunk_info)
+                print(
+                    f"[Recorder] Chunk {chunk_index:03d} flushed: "
+                    f"{duration_seconds:.1f}s at offset {offset_seconds:.1f}s → {chunk_path}"
+                )
 
-        except Exception as e:
-            print(f"[Recorder] ERROR flushing chunk {chunk_index}: {e}")
+            except Exception as e:
+                print(f"[Recorder] ERROR flushing chunk {chunk_index}: {e}")
 
-        finally:
-            # Reset accumulator regardless of success
-            self._chunk_index += 1
-            self._chunk_offset_seconds += duration_seconds
-            self._chunk_frames = []
-            self._chunk_start_time = time.time()
+        # Fire and forget the writer thread
+        threading.Thread(target=_writer_thread, daemon=True).start()
+
+        # Reset accumulator regardless of success
+        self._chunk_index += 1
+        self._chunk_offset_seconds += duration_seconds
+        self._chunk_frames = []
+        self._chunk_start_time = time.time()
 
     def _flush_final_chunk(self):
         """

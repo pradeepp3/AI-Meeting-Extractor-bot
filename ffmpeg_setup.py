@@ -11,6 +11,14 @@ import glob
 import shutil
 from pathlib import Path
 
+# Resolved FFmpeg executable path (set after setup_ffmpeg() runs)
+_ffmpeg_exe_path = None
+
+
+def get_ffmpeg_exe():
+    """Return the resolved FFmpeg executable path (absolute path or 'ffmpeg' if on PATH)."""
+    return _ffmpeg_exe_path or "ffmpeg"
+
 
 def _add_ffmpeg_dir_to_env(ffmpeg_bin_dir):
     """Add the FFmpeg bin directory to PATH and DLL search paths."""
@@ -51,24 +59,29 @@ def _ensure_ffmpeg_alias(ffmpeg_exe):
     return str(alias_root)
 
 def setup_ffmpeg():
+    global _ffmpeg_exe_path
+
     # 1. Check if ffmpeg is already in the system PATH
-    if shutil.which("ffmpeg"):
+    system_ffmpeg = shutil.which("ffmpeg")
+    if system_ffmpeg:
         print("[FFmpeg Setup] FFmpeg already available in system PATH [OK]")
+        _ffmpeg_exe_path = system_ffmpeg
         return True
 
     # 2. Try the bundled executable shipped by imageio-ffmpeg.
     try:
-        from imageio_ffmpeg import get_ffmpeg_exe
-
-        ffmpeg_exe = get_ffmpeg_exe()
+        import imageio_ffmpeg as _iio_ff
+        ffmpeg_exe = _iio_ff.get_ffmpeg_exe()
         if ffmpeg_exe and os.path.exists(ffmpeg_exe):
             print(f"[FFmpeg Setup] Using bundled FFmpeg from imageio-ffmpeg: {ffmpeg_exe}")
             ffmpeg_bin_dir = _ensure_ffmpeg_alias(ffmpeg_exe)
             _add_ffmpeg_dir_to_env(ffmpeg_bin_dir)
             os.environ["IMAGEIO_FFMPEG_EXE"] = ffmpeg_exe
+            # Store absolute path so callers can use it directly
+            _ffmpeg_exe_path = ffmpeg_exe
             return True
     except ImportError:
-        pass
+        print("[FFmpeg Setup] imageio-ffmpeg not installed. Run: pip install imageio-ffmpeg")
     except Exception as e:
         print(f"[FFmpeg Setup] imageio-ffmpeg lookup failed: {e}")
 
@@ -104,6 +117,7 @@ def setup_ffmpeg():
         
     # Get the directory containing ffmpeg.exe
     ffmpeg_bin_dir = os.path.dirname(ffmpeg_paths[0])
+    _ffmpeg_exe_path = ffmpeg_paths[0]
     print(f"[FFmpeg Setup] Found FFmpeg bin directory: {ffmpeg_bin_dir}")
 
     return _add_ffmpeg_dir_to_env(ffmpeg_bin_dir)

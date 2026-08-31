@@ -360,7 +360,8 @@ def _preprocess_audio(audio_path):
             base, _ = os.path.splitext(audio_path)
             temp_conv_path = f"{base}_temp_conv.wav"
             import subprocess
-            cmd = ["ffmpeg", "-y", "-i", audio_path, "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", temp_conv_path]
+            _ffmpeg_bin = ffmpeg_setup.get_ffmpeg_exe()
+            cmd = [_ffmpeg_bin, "-y", "-i", audio_path, "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", temp_conv_path]
             # Capture output to avoid cluttering logs
             subprocess.run(cmd, capture_output=True, check=True)
             audio_path = temp_conv_path

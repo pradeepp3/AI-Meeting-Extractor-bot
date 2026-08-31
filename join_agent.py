@@ -496,7 +496,7 @@ def _classify_via_llm(signals):
 
     try:
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[
                 {
                     "role": "system",
@@ -894,10 +894,18 @@ JOIN_BUTTON_VARIANTS = [
     '#joinBtn',
     'button.join-btn',
     'button[type="submit"]',
-    # Teams
+    # Teams (multiple UI generations 2023-2026)
     '[data-tid="prejoin-join-button"]',
+    'button[data-tid="prejoin-join-button"]',
+    'button:has-text("Join now")',
     'button:has-text("Join meeting")',
-    # Generic
+    'button[aria-label="Join now"]',
+    'button[aria-label="Join meeting"]',
+    'button[aria-label="Join"]',
+    '[data-component="joinButton"]',
+    'button[class*="join-button"]',
+    'button[class*="joinButton"]',
+    # Generic fallback
     'button:has-text("Continue")',
     'button:has-text("Enter")',
     'button:has-text("Submit")',
@@ -925,9 +933,16 @@ def _click_join_button(page, platform=''):
             'button[type="submit"]',
         ],
         'teams': [
-            'button:has-text("Join now")',
             '[data-tid="prejoin-join-button"]',
+            'button[data-tid="prejoin-join-button"]',
+            'button:has-text("Join now")',
             'button:has-text("Join meeting")',
+            'button[aria-label="Join now"]',
+            'button[aria-label="Join meeting"]',
+            'button[aria-label="Join"]',
+            '[data-component="joinButton"]',
+            'button[class*="join-button"]',
+            'button[class*="joinButton"]',
         ],
     }
 
